@@ -90,6 +90,7 @@ async function callLlm({ prompt, issuesContext }) {
 }
 
 router.post("/analyze", async (req, res) => {
+  console.log("[analyze] request received");
   try {
     const repo = req.body?.repo;
     const prompt = req.body?.prompt;
@@ -130,12 +131,15 @@ router.post("/analyze", async (req, res) => {
       });
     }
 
+    console.log("[analyze] calling LLM");
     const analysis = await callLlm({ prompt, issuesContext: context });
 
+    console.log("[analyze] request completed");
     return res.json({
       analysis,
     });
   } catch (err) {
+    console.error("[analyze] request failed", err);
     return res.status(500).json({
       error: "analysis_failed",
       message: err instanceof Error ? err.message : "Unknown error",
