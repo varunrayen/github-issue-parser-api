@@ -1,93 +1,9 @@
 import { Router } from "express";
 import { openDb } from "../db.js";
+import { callLlm } from "../services/llm.js";
+import { buildIssuesContext } from "../utils/issues.js";
 
 const router = Router();
-
-const DEFAULT_MAX_CONTEXT_CHARS = 12000;
-
-function buildIssuesContext(issues, maxChars) {
-  const lines = [];
-  let used = 0;
-  let included = 0;
-
-  for (const issue of issues) {
-    const entry = [
-      `ID: ${issue.id}`,
-      `Title: ${issue.title}`,
-      `Created: ${issue.created_at}`,
-      `URL: ${issue.html_url}`,
-      `Body: ${issue.body ?? ""}`,
-      "----",
-    ].join("\n");
-
-    if (used + entry.length > maxChars) {
-      break;
-    }
-
-    lines.push(entry);
-    used += entry.length;
-    included += 1;
-  }
-
-  return { context: lines.join("\n"), included };
-}
-
-async function callLlm({ prompt, issuesContext }) {
-  const apiUrl = process.env.LLM_API_URL || "https://api.openai.com/v1/chat/completions";
-  const apiKey = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY;
-  const model = process.env.LLM_MODEL;
-
-  if (!apiKey) {
-    throw new Error("Missing LLM_API_KEY (or OPENAI_API_KEY) environment variable");
-  }
-  if (!model) {
-    throw new Error("Missing LLM_MODEL environment variable");
-  }
-
-  const payload = {
-    model,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You analyze GitHub issues for themes, priorities, and recommendations. Return the response in Markdown. Be concise but specific.",
-      },
-      {
-        role: "user",
-        content: [
-          "User prompt:",
-          prompt,
-          "",
-          "Issues:",
-          issuesContext,
-        ].join("\n"),
-      },
-    ],
-    temperature: 0.2,
-  };
-
-  const response = await fetch(apiUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`LLM API error ${response.status}: ${body}`);
-  }
-
-  const data = await response.json();
-  const text = data?.choices?.[0]?.message?.content;
-  if (!text) {
-    throw new Error("LLM API returned no content");
-  }
-
-  return text.trim();
-}
 
 router.post("/analyze", async (req, res) => {
   console.log("[analyze] request received");
@@ -121,8 +37,11 @@ router.post("/analyze", async (req, res) => {
       });
     }
 
-    const maxChars = Number(process.env.LLM_MAX_CONTEXT_CHARS) || DEFAULT_MAX_CONTEXT_CHARS;
-    const { context, included } = buildIssuesContext(issues, maxChars);
+    const maxChars = Number(process.env.LLM_MAX_CONTEXT_CHARS);
+    const { context, included } =
+      Number.isFinite(maxChars) && maxChars > 0
+        ? buildIssuesContext(issues, maxChars)
+        : buildIssuesContext(issues);
 
     if (included === 0) {
       return res.status(400).json({
