@@ -66,6 +66,10 @@ Response:
 }
 ```
 
+## Postman Collection
+
+A Postman collection is available at `docs/GitHub Issue Parse API.postman_collection.json`.
+
 ## Config/Environment Variable
 
 - `GITHUB_TOKEN`: GitHub API token (required for GraphQL pagination)
