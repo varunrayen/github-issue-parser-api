@@ -37,7 +37,15 @@ router.post("/analyze", async (req, res) => {
       });
     }
 
-    const maxChars = Number(process.env.LLM_MAX_CONTEXT_CHARS);
+    const maxCharsRaw = process.env.LLM_MAX_CONTEXT_CHARS;
+    const maxChars = Number(maxCharsRaw);
+    if (maxCharsRaw !== undefined && (!Number.isFinite(maxChars) || maxChars <= 0)) {
+      return res.status(500).json({
+        error: "invalid_config",
+        message: "LLM_MAX_CONTEXT_CHARS must be a positive number.",
+      });
+    }
+
     const { context, included } =
       Number.isFinite(maxChars) && maxChars > 0
         ? buildIssuesContext(issues, maxChars)
