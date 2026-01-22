@@ -17,6 +17,20 @@ router.post("/analyze", async (req, res) => {
     if (!prompt || typeof prompt !== "string") {
       return res.status(400).json({ error: "prompt is required" });
     }
+    const maxPromptRaw = process.env.LLM_MAX_PROMPT_CHARS;
+    const maxPrompt = maxPromptRaw ? Number(maxPromptRaw) : 2000;
+    if (maxPromptRaw !== undefined && (!Number.isFinite(maxPrompt) || maxPrompt <= 0)) {
+      return res.status(500).json({
+        error: "invalid_config",
+        message: "LLM_MAX_PROMPT_CHARS must be a positive number.",
+      });
+    }
+    if (prompt.length > maxPrompt) {
+      return res.status(400).json({
+        error: "prompt_too_long",
+        message: `prompt exceeds ${maxPrompt} characters.`,
+      });
+    }
 
     const db = await openDb();
     const issues = await db.all(
