@@ -70,6 +70,13 @@ Response:
 
 A Postman collection is available at `docs/GitHub Issue Parse API.postman_collection.json`.
 
+## Storage Choice (SQLite)
+
+We use SQLite instead of in-memory storage or flat JSON files because it provides:
+- Durability across restarts (in-memory would be wiped).
+- Simple querying and indexing (hard with JSON files).
+- Single-file local storage without an external database server.
+
 ## Config/Environment Variable
 
 - `GITHUB_TOKEN`: GitHub API token (required for GraphQL pagination)
@@ -82,3 +89,10 @@ A Postman collection is available at `docs/GitHub Issue Parse API.postman_collec
 - `LLM_MAX_CONTEXT_CHARS`: max issue context size
 - `LLM_MAX_PROMPT_CHARS`: max prompt size
 - `PORT`: server port
+
+
+Prompt used for analysis:
+- What are the most common types of issues in this repository?
+- Find themes across recent issues and recommend what to fix first
+- What are the most important issues to fix next?
+
